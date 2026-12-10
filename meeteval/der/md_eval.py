@@ -20,6 +20,21 @@ def _fix_channel(r):
     ])
 
 
+def _der_tolerance(reported_rate, scored_time, num_recordings=1):
+    """Bound the difference between the printed DER and a ratio of printed times."""
+    minimum = decimal.Decimal('0.00007')
+    if not scored_time:
+        return minimum
+    # md-eval prints percentages to two decimals and seconds to six.
+    half_rate_step = decimal.Decimal('0.00005')
+    time_uncertainty = num_recordings * decimal.Decimal('0.0000005')
+    # The numerator sums three rounded error times. Rounding the denominator
+    # contributes up to the unrounded DER times the same time uncertainty.
+    max_rate = abs(decimal.Decimal(reported_rate)) + half_rate_step
+    rounding = half_rate_step + (3 + max_rate) * time_uncertainty / decimal.Decimal(scored_time)
+    return max(minimum, rounding)
+
+
 @dataclasses.dataclass(frozen=True)
 class DiaErrorRate(BaseErrorRate):
     """
@@ -61,17 +76,8 @@ class DiaErrorRate(BaseErrorRate):
         if self.error_rate is None:
             object.__setattr__(self, 'error_rate', error_rate)
         elif error_rate is not None:
-            # Since md-eval uses float internally, and the printed numbers are
-            # rounded, it is in corner cases not possible to reproduce the
-            # exact error rate, that is calculated internally by md-eval.
-            # Therefore, the last digit may change. Here, an example, where it
-            # happened:
-            #   md-eval on all data:
-            #       0.1813
-            #   md-eval on each recording and then calculated:
-            #       0.1812499845344880915558304980
-            # Hence, we allow a small difference.
-            assert abs(self.error_rate - error_rate) < 0.00007, (error_rate, self)
+            tolerance = _der_tolerance(self.error_rate, self.scored_speaker_time)
+            assert abs(self.error_rate - error_rate) <= tolerance, (error_rate, self)
 
     def __radd__(self, other: 'int') -> 'DiaErrorRate':
         if isinstance(other, int) and other == 0:
@@ -332,13 +338,16 @@ def md_eval_22_multifile(
         # always reproduced exactly by average across the per-recording numbers.
         # We'll raise an error if the difference is large and print a warning
         # when it only differs slightly.
-        if abs(summary.error_rate - md_eval.error_rate) > 0.00007:
+        tolerance = _der_tolerance(
+            md_eval.error_rate, summary.scored_speaker_time, len(per_reco)
+        )
+        if abs(summary.error_rate - md_eval.error_rate) > tolerance:
             raise RuntimeError(
                 f'The error rate of md-eval-22.pl on all recordings '
                 f'({md_eval.error_rate})\n'
-                f'differs from the the averaged error rate across '
-                f'all sessions ({summary.error_rate}) by more than 0.00007 '
-                f'({abs(summary.error_rate - md_eval.error_rate)}.'
+                f'differs from the averaged error rate across '
+                f'all sessions ({summary.error_rate}) by more than {tolerance:g} '
+                f'({abs(summary.error_rate - md_eval.error_rate)}).'
             )
 
         quantized_error_rate = summary.error_rate.quantize(
