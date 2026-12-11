@@ -136,7 +136,7 @@ def greedy_time_constrained_orc_wer(
     """
     from meeteval.wer.matching.greedy_combination_matching import greedy_time_constrained_combination_matching, \
         initialize_assignment
-    from meeteval.wer.wer.orc import _orc_error_rate
+    from meeteval.wer.wer.orc import _orc_error_rate, GREEDY_MAX_NUM_SPEAKERS
 
     def matching(reference, hypothesis):
         """Use the mimo matching algorithm. Convert inputs and outputs between the formats"""
@@ -178,7 +178,7 @@ def greedy_time_constrained_orc_wer(
         collar=collar,
     )
 
-    er = _orc_error_rate(reference, hypothesis, matching, siso)
+    er = _orc_error_rate(reference, hypothesis, matching, siso, max_num_speakers=GREEDY_MAX_NUM_SPEAKERS)
     er = dataclasses.replace(
         er,
         reference_self_overlap=ref_self_overlap,

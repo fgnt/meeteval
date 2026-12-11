@@ -10,7 +10,12 @@ If you have a valid use-case that exceeds these limits, please open an issue at 
 |-----------|----------------------------|
 | MIMO WER  | 10                         |
 | ORC WER   | 10                         |
-| cpWER     | 20                         |
+| greedy ORC WER (also time-constrained) | 100 |
+| cpWER     | 50                         |
+
+The greedy ORC algorithms and the cpWER assignment (Hungarian algorithm) are polynomial in the number of speakers,
+so their limits only catch usage errors. They are high enough for broadcast news or TV debates, where a single file
+commonly has 20 to 40 speakers.
 
 ## A note on complexity
 

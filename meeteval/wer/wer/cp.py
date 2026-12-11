@@ -298,7 +298,9 @@ def _minimum_permutation_word_error_rate(
         format of `distance_fn` and `siso_error_rate`
     - no self-overlap is computed
     """
-    if max(len(hypothesis), len(reference)) > 20:
+    # The assignment uses the Hungarian algorithm (polynomial), the limit only
+    # catches usage errors (see doc/num_speaker_limits.md)
+    if max(len(hypothesis), len(reference)) > 50:
         num_speakers = max(len(hypothesis), len(reference))
         raise RuntimeError(
             f'Are you sure?\n'
