@@ -84,10 +84,16 @@ def orc_word_error_rate_multifile(
     )
 
 
+# The greedy matching is polynomial in the number of speakers, so it can
+# handle more speakers than the exact (exponential) matching.
+GREEDY_MAX_NUM_SPEAKERS = 100
+
+
 def _orc_error_rate(
         reference, hypothesis,
         matching_fn,
         siso_error_rate,
+        max_num_speakers=10,
 ):
     # Remove empty segments from the reference because they can increase
     # the computational complexity of the ORC algorithm, but they do not 
@@ -100,8 +106,10 @@ def _orc_error_rate(
     # Group by stream. For ORC-WER, only hypothesis must be grouped
     hypothesis = hypothesis.groupby('speaker')
 
-    # Safety check: The complexity explodes for large numbers of speakers
-    if len(hypothesis) > 10:
+    # Safety check: The complexity of the exact algorithm explodes for large
+    # numbers of speakers. The greedy algorithm is polynomial and uses a
+    # higher limit (see doc/num_speaker_limits.md)
+    if len(hypothesis) > max_num_speakers:
         raise RuntimeError(
             f'Are you sure?\n'
             f'Found a total of {len(hypothesis)} speakers in the input.\n'
@@ -388,7 +396,7 @@ def greedy_orc_word_error_rate(
         remove_empty_segments=False,
         convert_to_int=True,
     )
-    er = _orc_error_rate(reference, hypothesis, matching, siso)
+    er = _orc_error_rate(reference, hypothesis, matching, siso, max_num_speakers=GREEDY_MAX_NUM_SPEAKERS)
     er = dataclasses.replace(
         er,
         reference_self_overlap=ref_self_overlap,
